@@ -1,0 +1,34 @@
+environment:
+
+  DWAVE_API_ENDPOINT: https://cloud.dwavesys.com/sapi
+  DWAVE_API_TOKEN:
+    secure: YekPDE0jzk9VymUkPeswJ8SBhhsvHcb0yP9b+bvx/YPs/wZUWDsl1GrNfCLe4Iys
+
+  matrix:
+
+    # https://www.appveyor.com/docs/build-environment/#python
+
+    - PYTHON: "C:\\Python35"
+    - PYTHON: "C:\\Python35-x64"
+    - PYTHON: "C:\\Python36"
+    - PYTHON: "C:\\Python36-x64"
+    - PYTHON: "C:\\Python37"
+    - PYTHON: "C:\\Python37-x64"
+    - PYTHON: "C:\\Python38"
+    - PYTHON: "C:\\Python38-x64"
+
+matrix:
+  fast_finish: true
+
+cache:
+  - '%PYTHON%\Lib\site-packages -> requirements.txt'
+  - '%AppData%\pip-cache'
+
+build_script:
+  - "%PYTHON%\\python.exe -m pip install -r requirements.txt --cache-dir %AppData%\\pip-cache"
+
+before_test:
+  - "%PYTHON%\\python.exe -m pip install ."
+
+test_script:
+  - "%PYTHON%\\python.exe -m unittest discover"
