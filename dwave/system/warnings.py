@@ -203,37 +203,47 @@ class WarningHandler(object):
         if as_action(self.action) is IGNORE:
             return
 
-        if isinstance(bqm, tuple):
+        # Extract bias values based on input format
+        bias_values = []
+    
+        if hasattr(bqm, 'linear') and hasattr(bqm, 'quadratic'):
+            # BQM object
+            bias_values.extend(bqm.linear.values())
+            bias_values.extend(bqm.quadratic.values())
+        elif isinstance(bqm, tuple):
             if len(bqm) == 1:
-                bqm = dimod.BinaryQuadraticModel.from_qubo(*bqm)
+                # QUBO format (Q,)
+                Q = bqm[0]
+                bias_values.extend(Q.values())
             elif len(bqm) == 2:
-                bqm = dimod.BinaryQuadraticModel.from_ising(*bqm)
-            else:
-                raise TypeError("bqm should be a binary quadratic model, a "
-                                "1-tuple or a 2-tuple")
-
-        max_bias = max(map(abs, bqm.linear.values()))
-        if bqm.quadratic:
-            max_bias = max(max_bias, max(map(abs, bqm.quadratic.values())))
-
-        max_bias *= 10 ** -3
-
-        variables = [v for v, bias in bqm.linear.items()
-                     if abs(bias) < max_bias]
-        interactions = [uv for uv, bias in bqm.quadratic.items()
-                        if abs(bias) < max_bias]
-
-        data = dict()
-        if variables:
-            data.update(source_variables=variables)
-        if interactions:
-            data.update(source_interactions=interactions)
-
-        if data:
-            self.issue("Some biases are 10^3 times stronger than others",
+                # Ising format (h, J)
+                h, J = bqm
+                bias_values.extend(h.values())
+                bias_values.extend(J.values())
+        else:
+            # Assume it's a QUBO dictionary
+            bias_values.extend(bqm.values())
+    
+        if not bias_values:
+            return
+    
+        # Get absolute values and filter out zeros
+        abs_biases = [abs(bias) for bias in bias_values if bias != 0]
+    
+        if len(abs_biases) < 2:
+            return
+    
+        min_bias = min(abs_biases)
+        max_bias = max(abs_biases)
+    
+        # Check if ratio exceeds 10^3
+        if max_bias / min_bias >= 1000:
+            self.issue("Some biases are significantly stronger than others",
                        category=EnergyScaleWarning,
                        level=logging.WARNING,
-                       data=data)
+                       data=dict(max_bias=max_bias,
+                                min_bias=min_bias,
+                                ratio=max_bias / min_bias))
 
     def too_few_samples(self, sampleset):
         """Issues a warning when the number ground states found is within the sampling error threshold."""
